@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/schemas/color.schema.json",
+  "description": "색 하나. 에이전트 단위 테스트용 예제.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "색 이름. 빈 글은 안 된다"
+    },
+    "shade": {
+      "enum": ["light", "dark"],
+      "description": "밝기. light 또는 dark"
+    }
+  },
+  "required": ["name", "shade"],
+  "additionalProperties": false
+}

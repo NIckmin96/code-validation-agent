@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/schemas/swatch.schema.json",
+  "description": "색 견본 묶음. count는 1 이상이어야 하지만 일부러 0을 받도록 틀리게 적었다 (분류기 시험용 버그).",
+  "type": "object",
+  "properties": {
+    "color": {"$ref": "color.schema.json", "description": "견본의 색"},
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "견본 개수. 1 이상"
+    }
+  },
+  "required": ["color", "count"],
+  "additionalProperties": false
+}

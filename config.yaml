@@ -1,0 +1,108 @@
+# Phase A 설정. 멈춤 조건·예산·모델은 미정이라 여기서 바꾼다 (CLAUDE.md 루프 절).
+phase: A
+target_dir: targets/rev_review          # 대상 복사본 (읽기 전용). 이 저장소에는 들어 있지 않다 (README 참고)
+spec_examples_dir: spec_examples        # 사람이 samples/에서 고른 명세 예시
+reports_dir: reports
+logs_dir: logs
+python: .venv/bin/python   # 검사를 돌릴 파이썬(3.12). 상대 경로면 저장소 맨 위 기준. 다른 가상 환경을 쓰면 절대 경로로 적는다
+
+# 0단계 스키마 9개 (대상 docs/schemas.md 표의 1~9번)
+schemas:
+  - ai_line_note
+  - diff_note
+  - trace
+  - run
+  - review_event
+  - llm_diff_output
+  - llm_inputs_output
+  - message
+  - used_names
+  - llm_chat_output
+
+spec_docs:
+  - docs/schemas.md
+
+llm:
+  backend: anthropic
+  max_tokens: 32000
+  models:
+    spec: claude-sonnet-5-5
+    test_writer: claude-sonnet-5-5
+    triage: claude-sonnet-5-5
+    example: claude-sonnet-5-5   # 명세 예시가 없을 때 출발 예시를 만듦 (변경 C6)
+    spec_conflict: claude-sonnet-5-5  # 명세 어긋남 점검기: 기대 동작이 명세에 적힌 것과 정면으로 다른지 (변경 C20)
+    code_compare: claude-sonnet-5-5   # 코드 비교기: 기대 동작과 실제 코드 비교. 코드 본문을 읽음 (변경 C20)
+    diff_judge: claude-sonnet-5-5     # 차이 판정기: 명세 위반 / 설계와 다름 / 차이 없음 / 판단 불가. 코드 본문을 읽음 (변경 C20)
+    report_writer: claude-sonnet-5-5  # 보고서 작성기: 최종 결과를 사용자 관점의 요약으로 묶어 씀. 코드 본문 안 받음 (변경 C23)
+    report_chat: claude-sonnet-5-5    # 보고서 대화기: 사용자가 보고서를 읽고 묻거나 의견을 주면 답하고 나눔. 코드 본문 안 받음 (변경 C25)
+    evaluator: claude-sonnet-5-5       # 평가기: 검수 결과를 대상의 구현 문서와 나란히 놓음, 참고용 (변경 C26)
+    guide_classify: claude-opus-5-5   # 대분류기: 무엇을 만드는 문서인지 유추 (변경 C11)
+    guide_design: claude-opus-5-5     # 설계자: 문서를 읽고 스스로 구현 설계(대분류 > 소분류)를 세움, 놓친 부분 더하기 (변경 C13)
+    guide_design_check: claude-sonnet-5-5  # 설계 대조 점검기: 나눔 제안 점검, 질문 만들기, 소분류마다 코드 파일 고르기 (변경 C14, C15)
+    guide_compare: claude-sonnet-5-5  # 설계 대조기: 명세 절마다 설계의 어디인지, 네 가지 나눔 제안 (변경 C13)
+    reference: null        # Phase C. 대상 코드를 만든 모델(Claude)과 다른 모델로 정한다 (미정)
+  outputs:                 # 역할마다 응답 형식
+    spec: json
+    test_writer: python
+    triage: json
+    example: json
+    spec_conflict: json
+    code_compare: json
+    diff_judge: json
+    report_writer: json
+    report_chat: json
+    evaluator: json
+    guide_classify: json
+    guide_design: json
+    guide_compare: json
+    guide_design_check: json
+  blind_roles:             # 대상 본문(스키마 본문, validate.py 본문)을 받으면 안 되는 역할
+    - test_writer
+    - triage
+    - example                # 예시 작성기도 대상 본문과 AI 코드의 오류 글을 받지 않는다 (변경 C6)
+    - guide_classify         # 대분류기(유추)도 지시 쪽 글(.md)만 받는다 (변경 C11)
+    - spec_conflict          # 명세 어긋남 점검기도 명세 글만 받는다. 코드 비교기·차이 판정기는 코드 본문을 읽으므로 넣지 않는다 (변경 C20)
+    - guide_design           # 설계자·설계 대조기도 지시 쪽 글(.md)만 받는다 (변경 C13)
+    - guide_compare
+    - guide_design_check
+  prices:                  # 100만 토큰당 [입력, 출력] 달러. 비용 계산용 (2026-12 정가, Haiku는 입력 10만 토큰 이하일 때)
+    claude-opus-5-5: [4, 20]
+    claude-sonnet-5-5: [2, 10]
+    claude-haiku-5-5: [0.1, 0.5]
+
+budget:
+  max_llm_calls: 400       # 한 번 실행에서 LLM 호출 상한
+  items_per_file: 20       # 검사 파일 하나에 넣는 항목 수 상한 (넘으면 나눔)
+  max_rewrites: 3          # 검사 파일 하나당 "검사 문제" 재작성 상한
+  max_supplements: 1       # 검사 파일 하나당 충분성 보강 상한
+  max_triage_per_round: 15 # 한 번 실행 결과에서 분류할 실패 수 상한 (나머지는 "확인 못 함")
+
+run:
+  timeout_sec: 900         # pytest 하위 프로세스 하나의 시간 제한
+  hypothesis_max_examples: 200
+  validate_timeout_sec: 60 # validate.py 한 번 실행의 시간 제한
+
+# 명세 예시가 없는 스키마의 출발 예시 (변경 C6)
+examples:
+  max_regen: 3             # 명세에 근거 없는 값(추측) 때문에 거부됐을 때 다시 만드는 상한
+  second_model: null       # 명세에 근거한 값이 거부됐을 때 독립 생성으로 비교할 다른 모델 (미정. null이면 바로 질문)
+
+questions:
+  ask_first: 10            # questions.md 맨 위 "먼저 답할 질문" 묶음 수 (막힌 확인 항목 수가 큰 순서)
+
+# 명세 글 모으기, 유추, 설계 대조 (변경 C9, C11, C13~C15)
+guide:
+  exclude_dirs: [samples, qa-cases]  # 평가용 정답 폴더는 열지 않는다
+  code_files: [validate.py]          # 이번 Phase의 파이썬 파일 (docstring을 코드 쪽 글로 모음). 스키마는 위 schemas
+  stage_patterns: ['\d+\s*단계', 'Phase\s*[A-Z]\b']  # 유추·설계 대조 입력에서 가리는 단계 표시 (변경 C11)
+  design_exclude: [CLAUDE.md:21]     # 유추·설계 세우기에 보내지 않는 절: 구현 순서 표 (변경 C13, 사람이 지정)
+  phase_groups: []                   # 특정 대분류만 정리할 때 (비면 코드가 있는 모든 대분류, 변경 C15)
+  check_rounds: 2                    # 나눔 제안을 점검기와 주고받는 상한 (변경 C14)
+  compare_max_chars: 15000           # 설계 대조 호출 하나에 보내는 절 글 길이 상한
+  intent_files: [CLAUDE.md]          # 유추에 보내는 글: 사용자가 구현을 맡길 때 준 글에 해당하는 것 (변경 C26). 검수의 다른 단계는 문서를 읽지 않음
+
+# ⑨ 평가: 검수 결과와 나란히 놓을 대상의 구현 문서 (참고용, 검수에는 쓰지 않음. 변경 C26)
+evaluation:
+  docs: [CLAUDE.md, docs/blueprint.md, docs/schemas.md]
+
+workers: 5                 # 동시에 돌리는 스키마 묶음 수

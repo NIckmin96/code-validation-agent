@@ -1,0 +1,7 @@
+# 파이썬 3.12에서 확인한 판
+anthropic==2.25.0        # LLM 호출 (agent/llm.py)
+PyYAML==6.0.3            # config.yaml 읽기
+jsonschema==4.26.0       # 스키마 검사 (agent/harness/agent_harness.py, 대상의 validate.py)
+referencing==0.37.0      # 스키마끼리의 $ref 풀기
+pytest==9.1.1            # 생성된 검사와 단위 테스트 실행
+hypothesis==6.179.0      # 속성 검사의 무작위 입력
